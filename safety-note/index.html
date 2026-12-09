@@ -1,12 +1,206 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safety note — SafetyLayer</title><link rel="stylesheet" href="/style.css"></head><body><header class="nav"><a class="brand" href="/">SafetyLayer</a><nav><a href="/demo">Interactive demo</a><a href="/safety-note">Safety note</a><a href="/whitepaper">Whitepaper</a><a href="/resources">Resources</a></nav></header><main class="doc"><p class="eyebrow">SAFETY BY DESIGN</p><h1>Safety note</h1><p class="doclead">SafetyLayer · Demonstration prototype · 9 December 2026</p><div class="notice"><strong>Important prototype boundary</strong><p>This is an experimental demonstration built with fictional scenarios and synthetic data. It is not a survivor-facing service, an emergency service or a substitute for platform safety tools. Do not submit real private messages, identifying information or sensitive evidence.</p></div>
-<h2>1. Purpose and intended users</h2><p>SafetyLayer explores a privacy-conscious safety layer for messaging products. Its intended direction is to help people manage potentially harmful messages from unknown senders by making review, warning, quarantine and blocking options more understandable and controllable. The demonstration is for reviewers, developers and people evaluating the concept—not for use as a live protection service.</p>
-<h2>2. Current stage and readiness</h2><p><strong>Readiness: Demonstration prototype.</strong> The current walkthrough is a browser-based simulation. It uses deterministic rules and pattern matching; it does not call a language model or connect to a messaging application. It does not implement a native mobile integration, an on-device model, encrypted persistent storage, hardware-backed key management, production retention controls or real reporting integrations.</p>
-<h2>3. What it does—and does not do</h2><ul><li>Demonstrates illustrative flows for reviewing fictional messages from unknown senders.</li><li>Shows example signals and a simulated score/decision pipeline.</li><li>Illustrates user-controlled settings and a reversible safety-log concept.</li><li>Does not detect abuse reliably, guarantee safety, identify a real sender, prevent a real message from arriving, contact a platform or submit a report.</li><li>Does not provide counselling, emergency response, legal advice or human moderation.</li></ul>
-<h2>4. Data used and handled</h2><p>The walkthrough includes invented names, sender attributes and fictional message scenarios. Any custom text typed into the demo is processed by the browser-side simulation for that session. The demo is not designed for real messages or sensitive information. Its simulated state is held in browser memory and is not a production encrypted database. The page loads web fonts from Google Fonts; normal hosting and browser infrastructure may produce technical request logs. We therefore do not claim anonymity or that no technical metadata can exist.</p><p>The intended future architecture is to minimise collection and favour local processing. That is a design goal, not a capability established by this demonstration. Any future implementation would need a documented data inventory, purpose limitation, retention schedule, deletion controls, security review and clear disclosure of any data leaving the device.</p>
-<h2>5. Consent, choice and control</h2><p>The concept is designed around user agency: people should be able to understand why a message was flagged, choose protection settings, review quarantined items, restore an item and decide whether to report. Reporting should require clear, informed user choice. The demo's report packet and reporting toggles are illustrative only and do not transmit anything. No gender or other sensitive attribute should be inferred to determine protection settings.</p>
-<h2>6. Foreseeable risks and responses</h2><ul><li><strong>False positives:</strong> benign messages may be flagged, and a mistaken account-pattern match could associate unrelated people. Decisions should remain explainable and reversible; similarity alone must not justify irreversible action.</li><li><strong>False negatives:</strong> harmful messages may be missed, including threats expressed through slang, code-mixing, images or context. The product must not promise complete protection.</li><li><strong>Over-reliance:</strong> people may treat a score as authoritative. The interface should communicate uncertainty and preserve human judgement.</li><li><strong>Evidence exposure:</strong> message text or sender details in a report could expose sensitive information. Future reporting must be opt-in, minimised and previewable before submission.</li><li><strong>Misuse:</strong> safety signals could be repurposed for covert monitoring, profiling, doxxing or retaliation. Product controls and terms should prohibit these uses and avoid exposing identifying intelligence about alleged senders.</li><li><strong>Accessibility and exclusion:</strong> language variation, disability, shared devices and different communication styles may affect outcomes. Evaluation must include diverse users and accessible alternatives.</li></ul>
-<h2>7. Testing completed</h2><p>The walkthrough was manually exercised with five fictional scenario types: a friendly introduction through a mutual group, repeated unsolicited contact, an escalating threat, a previously blocked sender returning with a new account, and a prize/KYC-style phishing message. This is a demonstration walkthrough, not a formal accuracy evaluation. It does not establish false-positive or false-negative rates, performance across languages or groups, or effectiveness against real-world abuse.</p>
-<h2>8. Known limitations and further review</h2><p>Before any real-world pilot, SafetyLayer would require representative synthetic and appropriately governed evaluation data; measured false-positive and false-negative rates; adversarial and prompt-injection testing; independent security and privacy assessment; accessibility testing; legal and platform-policy review; and user research conducted with appropriate safeguards. A survivor-centred review should be undertaken before any use involving people experiencing harassment or abuse. The system should communicate uncertainty and provide safe fallbacks when classification is unavailable.</p>
-<h2>9. AI role and human oversight</h2><p>No AI model is used in the current demo. The scoring logic is deterministic and illustrative. A future version may evaluate a locally executed model, but its provider/model, inputs, outputs, limitations, evaluation results and update process must be documented before deployment. Automated outputs must not be represented as verified facts, and users must retain control over consequential actions such as blocking, evidence sharing and reporting.</p>
-<h2>10. Stewardship and contact</h2><p><strong>Project:</strong> SafetyLayer<br><strong>Team:</strong> Swarajya Labs<br><strong>Contact:</strong> <a href="mailto:contact@swarajyalabs.com">contact@swarajyalabs.com</a><br><strong>Project lead:</strong> Abhijeet Chavan</p><p>Please do not email real private messages, identity documents or sensitive evidence. This contact is for project and prototype feedback, not emergency assistance or a monitored safety-support channel.</p>
-<h2>Team declaration</h2><p>This submission is presented as a demonstration prototype. The team distinguishes implemented behaviour from proposed architecture and does not claim that the prototype is independently validated, production-secure or ready for survivor-facing use.</p><p class="doclead"><a href="/">← Back to SafetyLayer</a> · <a href="/demo">Open the demo</a></p></main><footer>SafetyLayer · Swarajya Labs · <a href="mailto:contact@swarajyalabs.com">Contact</a></footer></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Safety note — SafetyLayer</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/">SafetyLayer</a>
+      <nav>
+        <a href="/demo">Interactive demo</a
+        ><a href="/safety-note">Safety note</a>
+        <a href="/demo">Interactive demo</a
+        ><a href="/safety-note">Safety note</a>
+        <a href="/whitepaper/SafetyLayer-Whitepaper.pdf" target="_blank">
+          Read SafetyLayer Whitepaper </a
+        ><a href="/resources/SafetyLayer-Resources.xlsx" download>
+          Download Excel Workbook
+        </a>
+      </nav>
+    </header>
+    <main class="doc">
+      <p class="eyebrow">SAFETY BY DESIGN</p>
+      <h1>Safety note</h1>
+      <p class="doclead">
+        SafetyLayer · Demonstration prototype · 9 December 2026
+      </p>
+      <div class="notice">
+        <strong>Important prototype boundary</strong>
+        <p>
+          This is an experimental demonstration built with fictional scenarios
+          and synthetic data. It is not a survivor-facing service, an emergency
+          service or a substitute for platform safety tools. Do not submit real
+          private messages, identifying information or sensitive evidence.
+        </p>
+      </div>
+      <h2>1. Purpose and intended users</h2>
+      <p>
+        SafetyLayer explores a privacy-conscious safety layer for messaging
+        products. Its intended direction is to help people manage potentially
+        harmful messages from unknown senders by making review, warning,
+        quarantine and blocking options more understandable and controllable.
+        The demonstration is for reviewers, developers and people evaluating the
+        concept—not for use as a live protection service.
+      </p>
+      <h2>2. Current stage and readiness</h2>
+      <p>
+        <strong>Readiness: Demonstration prototype.</strong> The current
+        walkthrough is a browser-based simulation. It uses deterministic rules
+        and pattern matching; it does not call a language model or connect to a
+        messaging application. It does not implement a native mobile
+        integration, an on-device model, encrypted persistent storage,
+        hardware-backed key management, production retention controls or real
+        reporting integrations.
+      </p>
+      <h2>3. What it does—and does not do</h2>
+      <ul>
+        <li>
+          Demonstrates illustrative flows for reviewing fictional messages from
+          unknown senders.
+        </li>
+        <li>Shows example signals and a simulated score/decision pipeline.</li>
+        <li>
+          Illustrates user-controlled settings and a reversible safety-log
+          concept.
+        </li>
+        <li>
+          Does not detect abuse reliably, guarantee safety, identify a real
+          sender, prevent a real message from arriving, contact a platform or
+          submit a report.
+        </li>
+        <li>
+          Does not provide counselling, emergency response, legal advice or
+          human moderation.
+        </li>
+      </ul>
+      <h2>4. Data used and handled</h2>
+      <p>
+        The walkthrough includes invented names, sender attributes and fictional
+        message scenarios. Any custom text typed into the demo is processed by
+        the browser-side simulation for that session. The demo is not designed
+        for real messages or sensitive information. Its simulated state is held
+        in browser memory and is not a production encrypted database. The page
+        loads web fonts from Google Fonts; normal hosting and browser
+        infrastructure may produce technical request logs. We therefore do not
+        claim anonymity or that no technical metadata can exist.
+      </p>
+      <p>
+        The intended future architecture is to minimise collection and favour
+        local processing. That is a design goal, not a capability established by
+        this demonstration. Any future implementation would need a documented
+        data inventory, purpose limitation, retention schedule, deletion
+        controls, security review and clear disclosure of any data leaving the
+        device.
+      </p>
+      <h2>5. Consent, choice and control</h2>
+      <p>
+        The concept is designed around user agency: people should be able to
+        understand why a message was flagged, choose protection settings, review
+        quarantined items, restore an item and decide whether to report.
+        Reporting should require clear, informed user choice. The demo's report
+        packet and reporting toggles are illustrative only and do not transmit
+        anything. No gender or other sensitive attribute should be inferred to
+        determine protection settings.
+      </p>
+      <h2>6. Foreseeable risks and responses</h2>
+      <ul>
+        <li>
+          <strong>False positives:</strong> benign messages may be flagged, and
+          a mistaken account-pattern match could associate unrelated people.
+          Decisions should remain explainable and reversible; similarity alone
+          must not justify irreversible action.
+        </li>
+        <li>
+          <strong>False negatives:</strong> harmful messages may be missed,
+          including threats expressed through slang, code-mixing, images or
+          context. The product must not promise complete protection.
+        </li>
+        <li>
+          <strong>Over-reliance:</strong> people may treat a score as
+          authoritative. The interface should communicate uncertainty and
+          preserve human judgement.
+        </li>
+        <li>
+          <strong>Evidence exposure:</strong> message text or sender details in
+          a report could expose sensitive information. Future reporting must be
+          opt-in, minimised and previewable before submission.
+        </li>
+        <li>
+          <strong>Misuse:</strong> safety signals could be repurposed for covert
+          monitoring, profiling, doxxing or retaliation. Product controls and
+          terms should prohibit these uses and avoid exposing identifying
+          intelligence about alleged senders.
+        </li>
+        <li>
+          <strong>Accessibility and exclusion:</strong> language variation,
+          disability, shared devices and different communication styles may
+          affect outcomes. Evaluation must include diverse users and accessible
+          alternatives.
+        </li>
+      </ul>
+      <h2>7. Testing completed</h2>
+      <p>
+        The walkthrough was manually exercised with five fictional scenario
+        types: a friendly introduction through a mutual group, repeated
+        unsolicited contact, an escalating threat, a previously blocked sender
+        returning with a new account, and a prize/KYC-style phishing message.
+        This is a demonstration walkthrough, not a formal accuracy evaluation.
+        It does not establish false-positive or false-negative rates,
+        performance across languages or groups, or effectiveness against
+        real-world abuse.
+      </p>
+      <h2>8. Known limitations and further review</h2>
+      <p>
+        Before any real-world pilot, SafetyLayer would require representative
+        synthetic and appropriately governed evaluation data; measured
+        false-positive and false-negative rates; adversarial and
+        prompt-injection testing; independent security and privacy assessment;
+        accessibility testing; legal and platform-policy review; and user
+        research conducted with appropriate safeguards. A survivor-centred
+        review should be undertaken before any use involving people experiencing
+        harassment or abuse. The system should communicate uncertainty and
+        provide safe fallbacks when classification is unavailable.
+      </p>
+      <h2>9. AI role and human oversight</h2>
+      <p>
+        No AI model is used in the current demo. The scoring logic is
+        deterministic and illustrative. A future version may evaluate a locally
+        executed model, but its provider/model, inputs, outputs, limitations,
+        evaluation results and update process must be documented before
+        deployment. Automated outputs must not be represented as verified facts,
+        and users must retain control over consequential actions such as
+        blocking, evidence sharing and reporting.
+      </p>
+      <h2>10. Stewardship and contact</h2>
+      <p>
+        <strong>Project:</strong> SafetyLayer<br /><strong>Team:</strong>
+        Swarajya Labs<br /><strong>Contact:</strong>
+        <a href="mailto:contact@swarajyalabs.com">contact@swarajyalabs.com</a
+        ><br /><strong>Project lead:</strong> Abhijeet Chavan
+      </p>
+      <p>
+        Please do not email real private messages, identity documents or
+        sensitive evidence. This contact is for project and prototype feedback,
+        not emergency assistance or a monitored safety-support channel.
+      </p>
+      <h2>Team declaration</h2>
+      <p>
+        This submission is presented as a demonstration prototype. The team
+        distinguishes implemented behaviour from proposed architecture and does
+        not claim that the prototype is independently validated,
+        production-secure or ready for survivor-facing use.
+      </p>
+      <p class="doclead">
+        <a href="/">← Back to SafetyLayer</a> ·
+        <a href="/demo">Open the demo</a>
+      </p>
+    </main>
+    <footer>
+      SafetyLayer · Swarajya Labs ·
+      <a href="mailto:contact@swarajyalabs.com">Contact</a>
+    </footer>
+  </body>
+</html>
