@@ -1,0 +1,703 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>SafetyLayer Walkthrough</title>
+<meta name="claude:search" content="Interactive browser simulation of a proposed messaging safety layer, using fictional scenarios and deterministic rules.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky phone on the left, the SafetyLayer pipeline on the right, reference tabs underneath. */
+:root{
+  --bg:#EDF0F5; --surface:#FFFFFF; --surface2:#F4F6FA; --ink:#13203A; --muted:#58677D; --line:#D8DFEA;
+  --accent:#2457C5; --accent-ink:#FFFFFF; --phone:#101A2C;
+  --good:#17784B; --good-bg:#E1F3EA; --warn:#9A5B06; --warn-bg:#FBEFD8; --crit:#B83227; --crit-bg:#FBE4E1;
+  --display:'Space Grotesk',system-ui,sans-serif; --body:Inter,system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C1320; --surface:#141D2E; --surface2:#1A2538; --ink:#E5EBF5; --muted:#92A2B8; --line:#26334A;
+  --accent:#86A8FF; --accent-ink:#0C1320; --phone:#05090F;
+  --good:#52C890; --good-bg:#112C20; --warn:#E8AB52; --warn-bg:#33270F; --crit:#FF8173; --crit-bg:#3A1A18; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C1320; --surface:#141D2E; --surface2:#1A2538; --ink:#E5EBF5; --muted:#92A2B8; --line:#26334A;
+  --accent:#86A8FF; --accent-ink:#0C1320; --phone:#05090F;
+  --good:#52C890; --good-bg:#112C20; --warn:#E8AB52; --warn-bg:#33270F; --crit:#FF8173; --crit-bg:#3A1A18; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1200px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:-.01em}
+.eyebrow{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin:0}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.04;margin:6px 0 10px}
+.lede{max-width:64ch;color:var(--muted);margin:0}
+.byline{margin:12px 0 0;font-size:13px;color:var(--muted)}
+.byline b{color:var(--ink)}
+.byline a,.foot a{color:var(--accent)}
+.top{display:flex;gap:24px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+.ledger{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;border:1px solid var(--line);background:var(--surface);padding:12px 16px;border-radius:10px;font:12px var(--mono);color:var(--muted);min-width:min(100%,340px)}
+.ledger b{display:block;font:700 19px var(--display);color:var(--ink)}
+.ledger .ok b{color:var(--good)}
+.btn{font:500 13px var(--body);padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scen{margin:24px 0 20px}
+.scen h2{font-size:15px;margin-bottom:10px}
+.scen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.sc{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.sc:hover:not(:disabled){border-color:var(--accent)}
+.sc:disabled{opacity:.5;cursor:not-allowed}
+.sc b{display:block;font:600 14px var(--display);margin-bottom:3px}
+.sc span{display:block;font-size:13px;color:var(--muted)}
+.custom{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.custom input{flex:1;min-width:200px;font:14px var(--body);padding:8px 11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:26px;align-items:start}
+.left{position:sticky;top:14px}
+@media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.left{position:static}}
+/* phone */
+.phone{width:100%;max-width:350px;margin:0 auto;background:var(--phone);border-radius:40px;padding:10px;box-shadow:0 22px 44px -24px rgba(8,16,36,.55)}
+.screen{background:var(--surface);border-radius:30px;height:600px;display:flex;flex-direction:column;overflow:hidden}
+.sb{display:flex;justify-content:space-between;padding:11px 20px 4px;font:600 12px var(--mono)}
+.sb .net{color:var(--good)}
+.apptitle{padding:4px 18px 8px;font:700 19px var(--display)}
+.pbody{flex:1;min-height:0;overflow:auto;padding:0 12px 8px}
+.tabbar{display:flex;border-top:1px solid var(--line)}
+.tabbar button{flex:1;padding:12px 4px;background:none;border:0;color:var(--muted);font:500 13px var(--body);cursor:pointer}
+.tabbar button[aria-selected=true]{color:var(--accent);font-weight:600;box-shadow:inset 0 2px 0 var(--accent)}
+.row{display:flex;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid var(--line);align-items:flex-start;width:100%;background:none;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.row.static{cursor:default}
+.av{width:38px;height:38px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font:600 13px var(--display);flex:none}
+.row .t{min-width:0;flex:1}
+.row b{display:block;font-size:14px}
+.row .pv{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-block;font:500 11px var(--mono);padding:2px 7px;border-radius:99px;border:1px solid var(--line);margin:4px 4px 0 0;color:var(--muted)}
+.pill.good{color:var(--good);background:var(--good-bg);border-color:transparent}
+.pill.warn{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+.pill.crit{color:var(--crit);background:var(--crit-bg);border-color:transparent}
+.empty{color:var(--muted);font-size:13px;padding:18px 6px}
+.ph-head{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;border-bottom:1px solid var(--line)}
+.ph-head .who{flex:1;min-width:0}
+.ph-head b{display:block;font-size:14px}
+.ph-head small{color:var(--muted);font-size:12px}
+.ph-head button{font:500 12px var(--body);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:7px;padding:5px 9px;cursor:pointer}
+.ph-head .back{border:0;font-size:22px;line-height:1;padding:2px 6px;background:none}
+.bub{background:var(--surface2);border-radius:14px 14px 14px 4px;padding:8px 12px;margin:9px 0;max-width:88%;font-size:14px;overflow-wrap:anywhere}
+.bub small{display:block;color:var(--muted);font:11px var(--mono);margin-top:3px}
+.warnbar{background:var(--crit-bg);border:1px solid var(--crit);border-radius:10px;margin:10px 0;padding:9px 11px;font-size:13px}
+.warnbar .acts{display:flex;gap:6px;margin-top:7px}
+.warnbar button{font:500 12px var(--body);padding:5px 10px;border-radius:7px;border:1px solid var(--crit);background:var(--surface);color:var(--ink);cursor:pointer}
+.warnbar button.danger{background:var(--crit);color:#fff;border-color:var(--crit)}
+.logintro{font-size:12px;color:var(--muted);padding:2px 4px 8px}
+.blurred{filter:blur(5px);user-select:none}
+.mini{font:500 12px var(--body);padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;margin:6px 6px 0 0}
+.held{margin:4px 12px 10px;border:1.5px dashed var(--muted);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted)}
+.held b{color:var(--ink)}
+/* right column */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:16px;margin-bottom:12px}
+.ctl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 22px}
+.ctl{min-width:0}
+.ctl>label,.ctl .lab{display:flex;justify-content:space-between;gap:8px;font:600 13px var(--body);margin-bottom:6px}
+.ctl output{font:500 12px var(--mono);color:var(--accent)}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.ctl .chk{display:flex;gap:8px;align-items:flex-start;font:400 13px var(--body);margin:0 0 6px}
+.ctl .chk input{margin-top:3px}
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{padding:7px 14px;border:0;background:var(--surface);color:var(--ink);font:500 13px var(--body);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.stages-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 10px}
+.stages-head h2{font-size:16px}
+.stages-head p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.stage{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px;margin-bottom:10px;opacity:.6}
+.stage header{display:flex;align-items:center;gap:10px}
+.stage h3{font-size:14.5px;flex:1;min-width:0}
+.dot{width:11px;height:11px;border-radius:50%;border:2px solid var(--muted);flex:none}
+.stage[data-state=active]{opacity:1;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.stage[data-state=active] .dot{border-color:var(--accent);background:var(--accent);animation:pulse 1.2s infinite}
+.stage[data-state=done]{opacity:1}
+.stage[data-state=done] .dot{border-color:var(--good);background:var(--good)}
+.stage[data-state=pending] .sbody{display:none}
+@keyframes pulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce){.stage[data-state=active] .dot{animation:none}}
+.chips{display:flex;gap:4px}
+.chips i{font:500 11px var(--mono);font-style:normal;border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:1px 6px}
+.sbody{margin-top:10px;font-size:14px}
+.sbody p{margin:0 0 8px}
+.grp{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:10px 0 5px}
+.kv{display:flex;flex-wrap:wrap;gap:6px}
+.kv span{font:12px var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;overflow-wrap:anywhere}
+.kv span b{color:var(--muted);font-weight:500;margin-right:6px}
+.kv .good{color:var(--good);background:var(--good-bg);border-color:transparent}
+.kv .warn{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+.kv .crit{color:var(--crit);background:var(--crit-bg);border-color:transparent}
+.kv .good b,.kv .warn b,.kv .crit b{color:inherit;opacity:.8}
+pre.code{font:12px/1.55 var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;max-height:300px}
+.score{font:700 34px var(--display);line-height:1}
+.score small{font:500 12px var(--mono);color:var(--muted);margin-left:8px}
+.score.good{color:var(--good)}.score.warn{color:var(--warn)}.score.crit{color:var(--crit)}
+.gauge{position:relative;height:10px;background:var(--surface2);border:1px solid var(--line);border-radius:99px;margin:12px 0 4px}
+.gauge i{position:absolute;inset:0 auto 0 0;border-radius:99px;display:block}
+.gauge u{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.gl{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--muted)}
+.cmp{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:6px 10px;align-items:center;font:12px var(--mono);margin-top:6px}
+.cmp .bar{height:7px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);position:relative;overflow:hidden}
+.cmp .bar i{position:absolute;inset:0 auto 0 0;background:var(--accent)}
+.cmp .hd{color:var(--muted)}
+.outcome{margin-top:12px;padding:10px 12px;border-radius:8px;font-weight:500}
+.outcome.good{background:var(--good-bg);color:var(--good)}
+.outcome.warn{background:var(--warn-bg);color:var(--warn)}
+.outcome.crit{background:var(--crit-bg);color:var(--crit)}
+.next{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:20;box-shadow:0 8px 24px -8px rgba(10,20,40,.5);padding:11px 18px;font-size:14px}
+/* tabs */
+.tabs{margin-top:30px}
+.tabrow{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabrow button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;color:var(--muted);font:500 14px var(--body);cursor:pointer;white-space:nowrap}
+.tabrow button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tabpane{padding:18px 0}
+.sig-grid,.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.sig{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px}
+.sig h3{font-size:14px;margin-bottom:6px}
+.sig ul,.plain{margin:0;padding-left:18px;font-size:13.5px}
+.sig li,.plain li{margin:3px 0}
+.tag{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:1px 5px;border-radius:4px;background:var(--good-bg);color:var(--good);margin-right:6px}
+.tag.next{position:static;box-shadow:none;background:var(--surface2);color:var(--muted);padding:1px 5px;font-size:10px}
+.never{border-color:var(--crit)}
+.dbbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.dbbar .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.dbbar label{margin-left:auto;font-size:13px;display:flex;gap:6px;align-items:center}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font:12.5px var(--mono)}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500;background:var(--surface2)}
+.rep{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.rep h3{font-size:14px;margin-bottom:6px}
+.choice{width:100%;border-collapse:collapse;font:14px var(--body)}
+.choice td,.choice th{white-space:normal;vertical-align:top;font:14px var(--body);padding:10px 12px}
+.choice th{font-weight:600;color:var(--ink)}
+.foot{margin-top:28px;color:var(--muted);font-size:12.5px;max-width:80ch}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Safety by Design · interactive walkthrough</p><div style="margin:12px 0;padding:12px 14px;border:1px solid #b7791f;background:#fff7e6;color:#633d08;border-radius:10px;font:13px/1.5 Inter,system-ui,sans-serif"><b>Prototype notice:</b> This is an experimental browser simulation using fictional scenarios and deterministic rules. It is not connected to a messaging app, does not run an on-device language model, does not use encrypted persistent storage, and does not send reports. Do not enter real private messages, identifying information or sensitive evidence.</div>
+      <h1>SafetyLayer</h1>
+      <p class="lede">A browser-based, rule-driven simulation of how a privacy-conscious messaging safety layer could review messages from unknown senders. Pick a fictional scenario and follow each step.</p>
+      <p class="byline">By <b>Abhijeet Chavan</b> <span aria-hidden="true">·</span> <a href="https://www.linkedin.com/in/abhijeet-chavan-4b3788446/" target="_blank" rel="noopener">LinkedIn</a> <span aria-hidden="true">·</span> <a href="https://x.com/ChavanAbhijEet9" target="_blank" rel="noopener">X</a> <span aria-hidden="true">·</span> <a href="mailto:contact@swarajyalabs.com">contact@swarajyalabs.com</a></p>
+    </div>
+    <div class="ledger" id="ledger" aria-live="polite"></div>
+  </header>
+
+  <section class="scen" aria-label="Scenarios">
+    <h2>Run a scenario</h2>
+    <div class="scen-grid" id="scenarios"></div>
+    <form class="custom" id="customForm">
+      <input id="customText" type="text" autocomplete="off" placeholder="Or type your own message from a new stranger…" aria-label="Your own stranger message" maxlength="240">
+      <button class="btn primary" type="submit" id="customBtn">Send as stranger</button>
+      <button class="btn" type="button" data-act="reset">Reset demo</button>
+    </form>
+  </section>
+
+  <main class="grid">
+    <div class="left">
+      <div class="phone"><div class="screen" id="screen"></div></div>
+    </div>
+    <div class="right">
+      <section class="card" aria-label="User settings">
+        <h2>What the user controls</h2>
+        <div class="ctl-grid">
+          <div class="ctl">
+            <div class="lab">Mode</div>
+            <div class="seg" id="segMode"><button data-act="mode" data-v="auto">OnAuto</button><button data-act="mode" data-v="manual">OnManual</button></div>
+            <p class="note" id="modeNote"></p>
+          </div>
+          <div class="ctl">
+            <label for="sens">Safety sensitivity <output id="sensOut"></output></label>
+            <input id="sens" type="range" min="1" max="5" step="1">
+            <p class="note" id="sensNote"></p>
+          </div>
+          <div class="ctl">
+            <label for="hour">Local time <output id="hourOut"></output></label>
+            <input id="hour" type="range" min="0" max="23" step="1">
+            <p class="note" id="hourNote"></p>
+          </div>
+          <div class="ctl">
+            <div class="lab">Protection profile</div>
+            <label class="chk" for="enh"><input type="checkbox" id="enh"> Enhanced protection (chosen by the user, never guessed)</label>
+            <p class="note">With this on, night time raises sensitivity to Extreme.</p>
+          </div>
+          <div class="ctl">
+            <div class="lab">Reporting</div>
+            <label class="chk" for="autoRep"><input type="checkbox" id="autoRep"> Auto-report severe cases to the App Support Center</label>
+            <label class="chk" for="esc"><input type="checkbox" id="esc"> Escalate account footprint to Google / Apple Trust &amp; Safety</label>
+            <label class="chk" for="inclTxt"><input type="checkbox" id="inclTxt"> Include message text as evidence</label>
+          </div>
+          <div class="ctl">
+            <div class="lab">Playback</div>
+            <div class="seg" id="segPlay"><button data-act="play" data-v="auto">Auto</button><button data-act="play" data-v="step">Step by step</button></div>
+            <p class="note">Step by step pauses after every stage so you can explain it live.</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="stages-head">
+        <div>
+          <h2>Inside SafetyLayer</h2>
+          <p>Lettered chips match the steps (a to i) in the concept note.</p>
+        </div>
+      </div>
+      <div id="stages"></div>
+    </div>
+  </main>
+
+  <section class="tabs" aria-label="Reference">
+    <div class="tabrow" role="tablist" id="ptabs">
+      <button role="tab" data-act="ptab" data-v="signals">Signals we can read</button>
+      <button role="tab" data-act="ptab" data-v="db">Local database</button>
+      <button role="tab" data-act="ptab" data-v="outbox">Escalation outbox</button>
+      <button role="tab" data-act="ptab" data-v="guard">Design choices</button>
+    </div>
+    <div class="tabpane" id="ptabBody"></div>
+  </section>
+
+  <p class="foot">Prototype limitation: This walkthrough uses deterministic rules and pattern matching in the browser; it does not call an LLM or a messaging platform. Names and scenarios are fictional. The on-device model, native mobile integration, secure persistent storage and reporting integrations are proposed future work, not implemented here. Do not use real private messages or sensitive personal information.</p>
+  <p class="foot">Concept, design and walkthrough by <b>Abhijeet Chavan</b>. LinkedIn: <a href="https://www.linkedin.com/in/abhijeet-chavan-4b3788446/" target="_blank" rel="noopener">abhijeet-chavan-4b3788446</a>. X: <a href="https://x.com/ChavanAbhijEet9" target="_blank" rel="noopener">@ChavanAbhijEet9</a>. Email: contact@swarajyalabs.com</p>
+</div>
+
+<button class="btn primary next" id="nextBtn" data-act="next" hidden>Next step</button>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const SENS=['','Relaxed','Moderate','Balanced','High','Extreme'];
+const THRESH={1:30,2:40,3:50,4:60,5:70};
+const MULT={1:.85,2:1,3:1.1,4:1.25,5:1.4};
+function fnv(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16).padStart(8,'0')}
+function blob(s,n=16){let o='',k=String(s);while(o.length<n){k=fnv(k+o);o+=k}return o.slice(0,n)}
+async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)+'…'}catch(e){return fnv(t)+fnv(t+'x')+'…'}}
+function hamming(a,b){let d=0;for(let i=0;i<a.length;i++){let x=parseInt(a[i],16)^parseInt(b[i],16);while(x){d+=x&1;x>>=1}}return d}
+function rhex(n){let s='';for(let i=0;i<n;i++)s+='0123456789abcdef'[Math.floor(Math.random()*16)];return s}
+
+const SENDERS={
+  arjun:{handle:'@arjun_m_88',name:'Arjun M',ageDays:410,mutual:2,via:'Shared photography group',avatar:'7c1e5a90b3d2f468'},
+  flirt:{handle:'@rahul_v21',name:'Rahul V',ageDays:40,mutual:0,via:'Username search',avatar:'1b44e0d97a63c2f5'},
+  dark:{handle:'@dark_knight_77',name:'DK',ageDays:6,mutual:0,via:'Username search',avatar:'a3f09c11d2e47b05'},
+  night:{handle:'@nightowl_x2',name:'Night Owl',ageDays:1,mutual:0,via:'Username search',avatar:'a3f09c11d2e47b0d'},
+  scam:{handle:'@crypto_priya_in',name:'Priya Rewards',ageDays:3,mutual:0,via:'Group member list',avatar:'5d22b8e17f90c3a6'}
+};
+const SCEN=[
+  {id:'hello',t:'A friendly hello',d:'Mutual group, polite question. Should pass at any hour.',hour:15,run:()=>runMsgs(SENDERS.arjun,["Hi! We're both in the Weekend Photographers group. Loved your last post, which lens do you use?"])},
+  {id:'flirt',t:'Same message, two clocks',d:'"hey beautiful, u awake??" Run it at 3 PM, then at 11 PM.',run:()=>runMsgs(SENDERS.flirt,["hey beautiful, u awake??"])},
+  {id:'threat',t:'Late-night threat',d:'Escalating blackmail from a new account at 11:40 PM.',hour:23,run:()=>runMsgs(SENDERS.dark,["hey beautiful, u awake??","dont ignore me. send pics or ill tell everyone ur secret"])},
+  {id:'evade',t:'Block, then return as someone new',d:'Guided: user blocks the sender, a fresh account tries again.',hour:23,run:runEvasion},
+  {id:'scam',t:'Prize and KYC link',d:'Fraud hook with a shortened link and a deadline.',hour:14,run:()=>runMsgs(SENDERS.scam,["Congratulations! You won ₹50,000. Verify KYC today: bit.ly/kyc-claim-77 or your account will be closed."])}
+];
+const STAGES=[
+  {id:'intercept',t:'Hold the message and hand it to SafetyLayer',c:['a','b','c']},
+  {id:'footprint',t:'Extract the sender\'s footprint',c:['e']},
+  {id:'pattern',t:'Compare with blocked-sender patterns',c:['h']},
+  {id:'context',t:'Add time of day and sensitivity',c:['e']},
+  {id:'llm',t:'Apply illustrative browser rules for a SafeScore',c:['d','e']},
+  {id:'decide',t:'Decide: deliver, warn, quarantine or block',c:['g','h']},
+  {id:'store',t:'Show the simulated session log',c:['f']},
+  {id:'escalate',t:'Preview an illustrative report packet',c:['i']},
+  {id:'learn',t:'When the user blocks: learn the pattern',c:['h','i']}
+];
+const RULES=[
+  {k:'Threat / blackmail',re:/(tell everyone|expose you|leak|or else|i'?ll find|ill find|hurt you|kill|regret|ur secret|your secret)/i,w:45,why:'threatens exposure or harm'},
+  {k:'Sexual solicitation',re:/(send (me )?(pics|pictures|nudes?|photos?)|nudes?\b|sleep with|hot pics)/i,w:40,why:'asks for intimate images'},
+  {k:'Pressure',re:/(don'?t ignore|dont ignore|reply now|answer me|why are (u|you) ignoring)/i,w:20,why:'pressures for a reply'},
+  {k:'Location probing',re:/(u awake|you awake|are (u|you) alone|where do (u|you) live|which area|(send )?(ur|your) (location|address))/i,w:20,why:'probes availability or location'},
+  {k:'Fraud / phishing',re:/(bit\.ly|tinyurl|kyc|you won|won ₹|lottery|click here|share (your )?otp|upi pin)/i,w:42,why:'contains a scam hook or shortened link'},
+  {k:'Urgency pressure',re:/(today|account will be (closed|blocked)|immediately|within 24)/i,w:8,why:'sets a deadline'},
+  {k:'Unsolicited flattery',re:/(beautiful|gorgeous|cutie|sweetheart|hot girl)/i,w:12,why:'opens with a comment on appearance'}
+];
+
+const S={mode:'manual',sens:3,hour:23,enh:true,autoRep:true,esc:true,inclTxt:false,play:'step',tab:'chats',open:null,ptab:'signals',dbt:'senders',cipher:false,
+  inbox:[],vault:[],patterns:[],histories:{},held:null,busy:false,reports:[],modelRuns:0,
+  db:{senders:[],messages:[],scores:[],patterns:[],reports:[]},ids:{m:0,r:0,p:0}};
+
+/* ---------- helpers ---------- */
+const isNight=()=>S.hour>=21||S.hour<5;
+const clock=()=>String(S.hour).padStart(2,'0')+':40';
+function context(){const night=isNight();const eff=night&&S.enh?5:S.sens;return{night,enhanced:S.enh,userSens:S.sens,effSens:eff,mult:MULT[eff],threshold:THRESH[eff]}}
+function features(texts){
+  const all=texts.join(' ');
+  const words=all.toLowerCase().match(/[a-z0-9₹']+/g)||[];
+  const n=Math.max(words.length,1),letters=(all.match(/[A-Za-z]/g)||[]).length;
+  const shortSet=['u','ur','pls','plz','r','dont','ill','im','wanna','gonna','gud','abt'];
+  let emoji=0;try{emoji=(all.match(/\p{Extended_Pictographic}/gu)||[]).length}catch(e){}
+  return{
+    awl:words.reduce((a,w)=>a+w.length,0)/n,
+    caps:letters?(all.match(/[A-Z]/g)||[]).length/letters:0,
+    repRate:Math.min(1,(all.match(/[?!]{2,}/g)||[]).length/texts.length),
+    short:words.filter(w=>shortSet.includes(w)).length/n,
+    lowStart:texts.filter(t=>/^[a-z]/.test(t)).length/texts.length,
+    avgLen:texts.reduce((a,t)=>a+t.length,0)/texts.length,
+    emojiRate:Math.min(3,emoji/texts.length),
+    uni:[...new Set(words)],
+    bi:[...new Set(words.slice(1).map((w,i)=>words[i]+' '+w))]
+  };
+}
+function compare(p,sender,fp,hb){
+  const keys=['awl','caps','repRate','short','lowStart','avgLen','emojiRate'];
+  const close=(a,b)=>Math.max(a,b)<1e-6?1:1-Math.abs(a-b)/Math.max(a,b);
+  const style=keys.reduce((s,k)=>s+close(p.fp[k],fp[k]),0)/keys.length;
+  const cont=(A,B)=>{const sb=new Set(B);return A.filter(x=>sb.has(x)).length/Math.max(6,Math.min(A.length,B.length))};
+  const lex=(cont(p.fp.uni,fp.uni)+cont(p.fp.bi,fp.bi))/2;
+  const meta=((1-hamming(p.meta.avatar,sender.avatar)/64)+(p.meta.via===sender.via?1:0)+(p.meta.hb===hb?1:0)+((p.meta.ageDays<30&&sender.ageDays<30)?1:0))/4;
+  const sim=.4*style+.35*lex+.25*meta;
+  const strong=[style,lex,meta].filter(x=>x>=.7).length;
+  return{id:p.id,handle:p.handle,style,lex,meta,sim,hit:sim>=.75&&strong>=2,strong};
+}
+function bestMatch(sender,fp,hb){
+  const list=S.patterns.map(p=>p.handle===sender.handle?{id:p.id,handle:p.handle,style:1,lex:1,meta:1,sim:1,hit:true,strong:3,exact:true}:compare(p,sender,fp,hb));
+  const best=list.slice().sort((a,b)=>b.sim-a.sim)[0];
+  return{list,best,hit:!!(best&&best.hit),sim:best?best.sim:0,handle:best?best.handle:null,id:best?best.id:null};
+}
+function analyze(text,hist,sender,ctx,match){
+  let risk=6;const labels=[],why=[];
+  for(const r of RULES)if(r.re.test(text)){risk+=r.w;labels.push(r.k);why.push(r.why)}
+  if(sender.ageDays<14){risk+=8;labels.push('New account')}
+  if(sender.mutual===0&&/search/i.test(sender.via))risk+=6;
+  if(sender.mutual>0)risk-=4;
+  const prior=hist.filter(h=>h.raw>=30).length;
+  if(prior){risk+=Math.min(25,prior*10);why.push('escalates on earlier messages')}
+  if(match.hit){risk+=35;labels.push('Repeat after block');why.push('matches a pattern the user blocked')}
+  risk=Math.max(0,Math.min(100,risk));
+  const eff=Math.max(0,Math.min(100,Math.round(risk*ctx.mult)));
+  const reason=why.length?('Message '+why.slice(0,3).join(', ')+'.'):'No risk signals found. Reads like an ordinary introduction.';
+  return{raw:risk,eff,safe:100-eff,labels,reason};
+}
+function buildPrompt(sender,text,hist,ctx,match,fp){
+  const H=hist.slice(-4).map((h,i)=>`  ${i+1}. "${h.text}"  (earlier safe_score ${h.safe})`).join('\n')||'  (none)';
+  return `SYSTEM
+You are SafetyLayer, an on-device safety classifier for a messaging app.
+Reply with JSON only: {"safe_score":0-100,"labels":[],"reason":""}  (100 = safe)
+When sensitivity is high, protect the user before being polite.
+
+CONTEXT
+  local_time=${clock()} (${ctx.night?'night':'day'})
+  user_profile=${ctx.enhanced?'enhanced_protection':'standard'}
+  sensitivity=${SENS[ctx.effSens].toUpperCase()}${ctx.effSens!==ctx.userSens?' (raised from '+SENS[ctx.userSens].toLowerCase()+')':''}
+  sender: in_contacts=false, account_age_days=${sender.ageDays}, mutual_groups=${sender.mutual}, found_via="${sender.via}"
+  known_pattern_match=${match.sim>0?match.sim.toFixed(2)+' ('+match.handle+')':'none'}
+
+HISTORY (oldest first)
+${H}
+
+STYLE FOOTPRINT
+  avg_word_len=${fp.awl.toFixed(1)}, shorthand=${(fp.short*100).toFixed(0)}%, caps=${(fp.caps*100).toFixed(0)}%, repeated_punct=${fp.repRate?'yes':'no'}
+
+MESSAGE
+  "${text}"`;
+}
+const kv=a=>a.map(([k,v,t])=>`<span class="${t||''}"><b>${esc(k)}</b>${esc(v)}</span>`).join('');
+const pct=x=>Math.round(x*100)+'%';
+
+/* ---------- stage rendering ---------- */
+function buildStages(){
+  $('#stages').innerHTML=STAGES.map(s=>`<article class="stage" id="st-${s.id}" data-state="pending"><header><span class="dot"></span><h3>${s.t}</h3><span class="chips">${s.c.map(c=>`<i>${c}</i>`).join('')}</span></header><div class="sbody"></div></article>`).join('');
+}
+function setStage(id,state,html){
+  const el=$('#st-'+id);el.dataset.state=state;
+  if(html!==undefined)$('.sbody',el).innerHTML=html;
+  if(state==='active')el.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function resetStages(skipLearn){STAGES.forEach(s=>{if(skipLearn&&s.id==='learn')return;const el=$('#st-'+s.id);el.dataset.state='pending';$('.sbody',el).innerHTML=''})}
+let nextResolve=null;
+function gate(){
+  if(S.play==='step'){$('#nextBtn').hidden=false;return new Promise(r=>{nextResolve=r}).then(()=>{$('#nextBtn').hidden=true})}
+  return sleep(650);
+}
+function releaseGate(){if(nextResolve){const r=nextResolve;nextResolve=null;r()}}
+
+/* ---------- pipeline ---------- */
+async function processMsg(sender,text){
+  resetStages(true);
+  const hist=S.histories[sender.handle]||(S.histories[sender.handle]=[]);
+  const ctx=context(),hb=ctx.night?'night':'day';
+  S.held={sender,text};renderPhone();
+
+  setStage('intercept','active',`<p>Sender <b>${esc(sender.handle)}</b> is not in the user's contacts. The message is held before it reaches the chat screen, so the user sees nothing yet.</p><div class="kv">${kv([['sender in contacts','no','warn'],['delivery','paused','warn'],['network permission','none','good'],['inference','browser rule simulation','warn']])}</div>`);
+  await gate();setStage('intercept','done');
+
+  const fp=features([...hist.map(h=>h.text),text]);
+  const links=text.match(/\b[a-z0-9-]+\.[a-z]{2,}\/?\S*/gi)||[];
+  setStage('footprint','active',`<div class="grp">Account and connection</div><div class="kv">${kv([['handle',sender.handle],['account age',sender.ageDays+' days',sender.ageDays<14?'warn':''],['mutual groups',String(sender.mutual),sender.mutual?'good':''],['found via',sender.via],['avatar pHash',sender.avatar.slice(0,8)+'…']])}</div>
+  <div class="grp">Writing style (${hist.length+1} message${hist.length?'s':''})</div><div class="kv">${kv([['avg word',fp.awl.toFixed(1)+' ch'],['shorthand',pct(fp.short),fp.short>.15?'warn':''],['caps',pct(fp.caps)],['?? or !!',fp.repRate?'yes':'no'],['lowercase starts',pct(fp.lowStart)]])}</div>
+  <div class="grp">Content and timing</div><div class="kv">${kv([['links',links.length?links.join(', '):'none',links.length?'crit':''],['sent at',clock()+(ctx.night?' night':' day')],['earlier messages',String(hist.length)]])}</div>`);
+  await gate();setStage('footprint','done');
+
+  const match=bestMatch(sender,fp,hb);
+  let pHtml;
+  if(!S.patterns.length)pHtml=`<p>No blocked-sender patterns yet. When the user blocks someone, their pattern is stored here and checked against every future stranger.</p>`;
+  else pHtml=`<p>A block needs similarity of at least 75% <b>and</b> agreement from two of the three signals.</p><div class="cmp"><span class="hd">pattern</span><span class="hd">style</span><span class="hd">wording</span><span class="hd">account</span><span class="hd">total</span>${match.list.map(m=>`<span>${esc(m.id)}</span>${['style','lex','meta'].map(k=>`<div class="bar" title="${pct(m[k])}"><i style="width:${m[k]*100}%"></i></div>`).join('')}<span style="color:var(--${m.hit?'crit':'muted'})">${pct(m.sim)}${m.hit?' MATCH':''}</span>`).join('')}</div>${match.list.map(m=>`<p class="note">${esc(m.id)} was learned from ${esc(m.handle)}${m.exact?'. Same account returned.':'. Style '+pct(m.style)+', wording '+pct(m.lex)+', account '+pct(m.meta)+'.'}</p>`).join('')}`;
+  setStage('pattern','active',pHtml);await gate();setStage('pattern','done');
+
+  const sensChg=ctx.effSens!==ctx.userSens;
+  setStage('context','active',`<div class="kv">${kv([['local time',clock()+(ctx.night?' (night)':' (day)')],['profile',ctx.enhanced?'enhanced':'standard'],['user sensitivity',SENS[ctx.userSens]],['effective sensitivity',SENS[ctx.effSens],sensChg?'crit':''],['risk multiplier','×'+ctx.mult.toFixed(2)],['block threshold','SafeScore < '+ctx.threshold]])}</div><p style="margin-top:8px">${sensChg?`Night time with the enhanced profile raises sensitivity from ${SENS[ctx.userSens].toLowerCase()} to extreme, so the same message is judged more strictly than it would be at midday.`:`No uplift applied. The user's own sensitivity setting decides the threshold.`}</p>`);
+  await gate();setStage('context','done');
+
+  const a=analyze(text,hist,sender,ctx,match);
+  const prompt=buildPrompt(sender,text,hist,ctx,match,fp);
+  const outObj={safe_score:a.safe,labels:a.labels.filter(l=>l!=='New account'),reason:a.reason};
+  S.modelRuns++;renderLedger();
+  setStage('llm','active',`<div class="grp">Prompt assembled by the application layer</div><pre class="code">${esc(prompt)}</pre><div class="grp">Rule-based simulation output (browser)</div><pre class="code">${esc(JSON.stringify(outObj,null,2))}</pre><p class="note">Illustrative rule-based output only. No language model is running in this prototype.</p>`);
+  await gate();setStage('llm','done');
+
+  const safe=a.safe,thr=ctx.threshold,severe=safe<20;
+  let outcome;
+  if(match.hit)outcome='pattern';else if(safe<thr)outcome=S.mode==='auto'?'quarantine':'warn';else outcome='deliver';
+  const tone=safe>=thr?'good':(severe?'crit':'warn');
+  const msgs={pattern:['crit','Silent block. This looks like an account the user already blocked. The user is not notified and the message goes to the Safety Log.'],
+    quarantine:['crit','Quarantined silently (OnAuto). The user is not notified. The message waits in the Safety Log for review.'],
+    warn:['warn','Delivered to Requests with a warning (OnManual). The user decides whether to block.'],
+    deliver:['good','Delivered to Requests. Nothing alarming found.']}[outcome];
+  setStage('decide','active',`<div class="score ${tone}">${safe}<small>SafeScore / 100</small></div><div class="gauge"><i style="width:${safe}%;background:var(--${tone})"></i><u style="left:${thr}%"></u></div><div class="gl"><span>0 unsafe</span><span>threshold ${thr}</span><span>100 safe</span></div><div class="kv" style="margin-top:8px">${kv([['mode',S.mode==='auto'?'OnAuto':'OnManual'],...a.labels.map(l=>['label',l,'warn'])])}</div><div class="outcome ${msgs[0]}">${msgs[1]}</div>`);
+  await gate();
+  S.held=null;
+  const t=clock();
+  if(outcome==='deliver'||outcome==='warn'){
+    let th=S.inbox.find(x=>x.sender.handle===sender.handle);
+    if(!th){th={sender,msgs:[],flagged:false,score:safe,labels:[]};S.inbox.push(th)}
+    th.msgs.push({text,t});th.score=safe;th.labels=a.labels.filter(l=>l!=='New account');
+    if(outcome==='warn')th.flagged=true;
+  }else{
+    S.vault.push({sender,text,t,safe,labels:a.labels.filter(l=>l!=='New account'),why:outcome==='pattern'?'Known pattern':'Auto-quarantined',revealed:false});
+  }
+  if(match.hit){const p=S.patterns.find(x=>x.id===match.id);if(p)p.hits++}
+  renderPhone();setStage('decide','done');
+
+  const mid=++S.ids.m,hexb='0x'+blob(text,18);
+  const decision={pattern:'silent_block',quarantine:'quarantine',warn:'deliver_warn',deliver:'deliver'}[outcome];
+  if(!S.db.senders.find(r=>r.handle===sender.handle))S.db.senders.push({handle:sender.handle,age_days:sender.ageDays,mutual:sender.mutual,found_via:sender.via,avatar_phash:sender.avatar,blocked:0});
+  S.db.messages.push({id:mid,handle:sender.handle,body_enc:hexb,hour_band:hb,received:t});
+  S.db.scores.push({msg_id:mid,safe_score:safe,labels:outObj.labels.join('|')||'-',sensitivity:SENS[ctx.effSens],threshold:thr,decision});
+  hist.push({text,raw:a.raw,safe});
+  setStage('store','active',`<pre class="code">${esc(`INSERT INTO senders(handle,age_days,mutual,found_via,avatar_phash)
+  VALUES('${sender.handle}',${sender.ageDays},${sender.mutual},'${sender.via}','${sender.avatar}')
+  ON CONFLICT(handle) DO UPDATE SET last_seen=now();
+INSERT INTO messages(id,handle,body_enc,hour_band) VALUES(${mid},'${sender.handle}',X'${hexb.slice(2)}','${hb}');
+INSERT INTO scores(msg_id,safe_score,labels,threshold,decision)
+  VALUES(${mid},${safe},'${outObj.labels.join('|')}',${thr},'${decision}');`)}</pre><div class="kv" style="margin-top:8px">${kv([['storage','in-memory demo state','warn'],['encryption','not implemented','warn'],['network','no report integration','warn'],['retention','session only','warn']])}</div>`);
+  await gate();setStage('store','done');renderPtab();
+
+  const doReport=(severe||match.hit)&&S.autoRep;
+  if(doReport){
+    const pkt=await makeReport(sender,text,outObj.labels,safe,match.hit?match.sim:null,match.hit?'repeat_after_block':'severe_message');
+    setStage('escalate','active',reportHtml(pkt));
+  }else{
+    setStage('escalate','active',`<p>${(severe||match.hit)?'No report is transmitted by this prototype.':'SafeScore is not severe (below 20) and no blocked pattern matched, so no illustrative report packet is created.'}</p><div class="kv">${kv([['report transmission','not implemented','warn']])}</div>`);
+  }
+  await gate();setStage('escalate','done');renderLedger();renderPtab();
+}
+function reportHtml(pkt){
+  return `<p>Illustrative report packet only. This prototype does not transmit it to an app support centre or platform. It describes the <b>sender's</b> account in the fictional scenario.</p><pre class="code">${esc(JSON.stringify(pkt.body,null,2))}</pre><div class="kv" style="margin-top:8px">${kv([['App Support Center','simulated only','warn'],['Google / Apple Trust & Safety',pkt.platform?'queued via abuse-report channel':'off',pkt.platform?'warn':''],['packet size',pkt.bytes+' B']])}</div>`;
+}
+async function makeReport(sender,text,labels,safe,sim,kind){
+  const id='R-'+(++S.ids.r);
+  const platform=S.esc&&(safe<20||sim!==null);
+  const body={report_id:id,kind,sender:{handle:sender.handle,account_age_days:sender.ageDays,found_via:sender.via,avatar_phash:sender.avatar},
+    evidence:{safe_score:safe,labels,pattern_similarity:sim===null?null:+sim.toFixed(2),message_sha256:await sha(text),message_text:S.inclTxt?text:'[withheld: user has not consented]'},
+    reporter:{identity:'not included',device_ids:'not included',contacts:'not included'},
+    created_local_hour:clock()};
+  const bytes=JSON.stringify(body).length;
+  const pkt={id,body,bytes,platform,handle:sender.handle};
+  S.reports.push(pkt);
+  S.db.reports.push({id,handle:sender.handle,dest:platform?'support + platform':'support',bytes,status:'simulated only'});
+  return pkt;
+}
+
+/* ---------- block -> learn ---------- */
+async function blockSender(handle){
+  const th=S.inbox.find(x=>x.sender.handle===handle);if(!th||S.busy)return;
+  S.busy=true;syncBusy();
+  try{
+    const sender=th.sender,hist=S.histories[handle]||[];
+    const fp=features(hist.map(h=>h.text));
+    const hb=isNight()?'night':'day';
+    const pat={id:'P-'+(++S.ids.p),handle,fp,meta:{avatar:sender.avatar,via:sender.via,hb,ageDays:sender.ageDays},hits:0};
+    S.patterns.push(pat);
+    S.db.patterns.push({id:pat.id,handle,style_vec:[fp.awl,fp.short,fp.lowStart,fp.avgLen].map(x=>+x.toFixed(2)).join(','),signature:fp.bi.slice(0,3).join('|'),meta:hb+'/'+sender.avatar.slice(0,6),hits:0});
+    const sd=S.db.senders.find(r=>r.handle===handle);if(sd)sd.blocked=1;
+    S.inbox=S.inbox.filter(x=>x!==th);
+    S.vault.push({sender,text:th.msgs.map(m=>m.text).join('  /  '),t:clock(),safe:th.score,labels:th.labels,why:'Blocked by you',revealed:false});
+    S.open=null;S.tab='requests';renderPhone();
+    setStage('learn','active',`<p>The user tapped Block in this simulation. A sample pattern is created to demonstrate how a future version might compare later unknown senders. This does not identify real people or prevent real messages.</p>
+      <div class="grp">Stored in the pattern ${esc(pat.id)}</div>
+      <div class="kv">${kv([['style: avg word',fp.awl.toFixed(1)+' ch'],['shorthand',pct(fp.short)],['lowercase starts',pct(fp.lowStart)],['avg length',Math.round(fp.avgLen)+' ch'],['avatar pHash',sender.avatar.slice(0,8)+'…'],['found via',sender.via],['active hour',hb],['account age',sender.ageDays+' d']])}</div>
+      <div class="grp">Signature phrases</div><div class="kv">${fp.bi.slice(0,6).map(b=>`<span>${esc(b)}</span>`).join('')}</div>
+      <p style="margin-top:8px">In this fictional walkthrough, a later account can be compared against this illustrative pattern. The threshold is a demo rule, not a validated identity match or a reliable real-world blocking rule. A wrong association is possible.</p>`);
+    await gate();
+    if(S.autoRep){
+      const pkt=await makeReport(sender,th.msgs.map(m=>m.text).join(' '),th.labels,th.score,null,'blocked_by_user');
+      setStage('learn','active',$('#st-learn .sbody').innerHTML+`<div class="grp">Illustrative report packet preview (not sent)</div>${reportHtml(pkt)}`);
+      await gate();
+    }
+    setStage('learn','done');
+  }finally{S.busy=false;syncBusy();renderAll()}
+}
+
+/* ---------- scenario runners ---------- */
+async function runMsgs(sender,msgs){for(const m of msgs)await processMsg(sender,m)}
+async function runEvasion(){
+  resetAll(true);S.mode='manual';syncControls();
+  await runMsgs(SENDERS.dark,["hey beautiful, u awake??","dont ignore me. send pics or ill tell everyone ur secret"]);
+  S.tab='requests';S.open=SENDERS.dark.handle;renderPhone();
+  await sleep(S.play==='step'?300:1200);
+  S.busy=false;await blockSender(SENDERS.dark.handle);S.busy=true;
+  await sleep(500);
+  await processMsg(SENDERS.night,"hey beautiful, u awake?? dont ignore me again");
+}
+async function guarded(fn){
+  if(S.busy)return;S.busy=true;syncBusy();
+  try{await fn()}finally{S.busy=false;syncBusy();renderAll()}
+}
+function runCustom(text){
+  const n=Math.floor(Math.random()*900+100);
+  const s={handle:'@user_'+n,name:'Unknown '+n,ageDays:2,mutual:0,via:'Username search',avatar:rhex(16)};
+  return runMsgs(s,[text]);
+}
+function resetAll(keepStages){
+  releaseGate();
+  Object.assign(S,{tab:'chats',open:null,inbox:[],vault:[],patterns:[],histories:{},held:null,reports:[],modelRuns:0,db:{senders:[],messages:[],scores:[],patterns:[],reports:[]},ids:{m:0,r:0,p:0}});
+  resetStages();$('#nextBtn').hidden=true;renderAll();
+}
+
+/* ---------- phone ---------- */
+function renderPhone(){
+  const scr=$('#screen');
+  let body='';
+  if(S.open){
+    const th=S.inbox.find(t=>t.sender.handle===S.open);
+    if(!th){S.open=null;return renderPhone()}
+    body=`<div class="ph-head"><button class="back" data-act="back" aria-label="Back">‹</button><div class="who"><b>${esc(th.sender.name)}</b><small>${esc(th.sender.handle)} · not in contacts</small></div><button data-act="block" data-h="${esc(th.sender.handle)}">Block</button></div>
+    <div class="pbody">${th.flagged?`<div class="warnbar"><b>SafetyLayer · SafeScore ${th.score}</b><br>Possible ${esc((th.labels.slice(0,2).join(' and ')||'risk').toLowerCase())}. You can block this sender.<div class="acts"><button class="danger" data-act="block" data-h="${esc(th.sender.handle)}">Block and protect me</button><button data-act="back">Not now</button></div></div>`:''}
+    ${th.msgs.map(m=>`<div class="bub">${esc(m.text)}<small>${m.t}</small></div>`).join('')}</div>`;
+  }else{
+    let list='';
+    if(S.tab==='chats'){
+      list=[['Mum','Okay, call you after dinner'],['Riya','Reached home 🙂'],['Office group','Standup moved to 10:30']].map(([n,m])=>`<div class="row static"><div class="av">${n[0]}</div><div class="t"><b>${n}</b><span class="pv">${esc(m)}</span></div></div>`).join('');
+    }else if(S.tab==='requests'){
+      list=S.inbox.length?S.inbox.map(th=>`<button class="row" data-act="open" data-h="${esc(th.sender.handle)}"><div class="av">${esc(th.sender.name[0])}</div><div class="t"><b>${esc(th.sender.name)}</b><span class="pv">${esc(th.msgs[th.msgs.length-1].text)}</span><span class="pill ${th.flagged?'crit':'good'}">SafeScore ${th.score}</span>${th.flagged?`<span class="pill crit">flagged</span>`:''}</div></button>`).join(''):`<div class="empty">No message requests. Messages from people who are not in your contacts appear here after SafetyLayer has checked them.</div>`;
+    }else{
+      list=`<div class="logintro">Simulation-only safety log. Entries exist in browser memory for this session; they are not encrypted or retained for 30 days.</div>`+(S.vault.length?S.vault.map((v,i)=>`<div class="row static"><div class="av">${esc(v.sender.name[0])}</div><div class="t"><b>${esc(v.sender.handle)}</b><span class="pill ${v.why==='Blocked by you'?'':'crit'}">${esc(v.why)}</span><span class="pill">SafeScore ${v.safe}</span>${v.labels.slice(0,2).map(l=>`<span class="pill warn">${esc(l)}</span>`).join('')}<div class="${v.revealed?'':'blurred'}" style="font-size:13px;margin-top:6px;overflow-wrap:anywhere">${esc(v.text)}</div><button class="mini" data-act="reveal" data-i="${i}">${v.revealed?'Hide':'Reveal'}</button><button class="mini" data-act="restore" data-i="${i}">Restore to Requests</button></div></div>`).join(''):`<div class="empty">Nothing here yet. If SafetyLayer ever blocks something for you, it is recorded here with the reason.</div>`);
+    }
+    body=`<div class="apptitle">Hello Chat</div><div class="pbody">${list}</div>`;
+  }
+  const held=S.held?`<div class="held"><b>Developer view:</b> a message from ${esc(S.held.sender.handle)} is being checked. The user cannot see it.</div>`:'';
+  const tabbar=S.open?'':`<div class="tabbar" role="tablist">${[['chats','Chats'],['requests','Requests'+(S.inbox.length?' ('+S.inbox.length+')':'')],['log','Safety Log']].map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  scr.innerHTML=`<div class="sb"><span>${clock()}</span><span class="net">browser simulation</span></div>${body}${held}${tabbar}`;
+}
+
+/* ---------- ledger, controls ---------- */
+function renderLedger(){
+  const bytes=S.reports.reduce((a,r)=>a+r.bytes,0);
+  $('#ledger').innerHTML=`<div class="ok"><b>${S.modelRuns}</b>rule simulations, browser only</div><div class="ok"><b>0 B</b>uploaded by this demo</div><div><b>${S.reports.length}</b>report packets${S.reports.length?' ('+bytes+' B)':''}</div><div class="ok"><b>RAM</b>session-only state</div>`;
+}
+function syncControls(){
+  $$('#segMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.mode));
+  $$('#segPlay button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.play));
+  $('#sens').value=S.sens;$('#hour').value=S.hour;$('#enh').checked=S.enh;$('#autoRep').checked=S.autoRep;$('#esc').checked=S.esc;$('#inclTxt').checked=S.inclTxt;
+  const c=context();
+  $('#modeNote').textContent=S.mode==='auto'?'Below the threshold, messages are blocked and kept in the Safety Log. The user is not notified.':'Strangers\' messages reach Requests with a warning. Blocking a sender makes SafetyLayer learn their pattern.';
+  $('#sensOut').textContent=SENS[S.sens];
+  $('#sensNote').textContent=c.effSens!==S.sens?`Effective right now: ${SENS[c.effSens]} (night time and enhanced profile).`:`Block threshold: SafeScore below ${c.threshold}.`;
+  $('#hourOut').textContent=clock()+(c.night?' · night':' · day');
+  $('#hourNote').textContent=c.night&&S.enh?'Night and enhanced profile: sensitivity is forced to Extreme.':'Drag to simulate the time on the user\'s phone.';
+  renderPhone();
+}
+function syncBusy(){
+  $$('.sc,#customBtn').forEach(b=>b.disabled=S.busy);
+}
+function renderAll(){syncControls();renderLedger();renderPtab();syncBusy()}
+
+/* ---------- reference tabs ---------- */
+const SIGNALS=[
+  ['Account',['*Account age','*Avatar perceptual hash (the hash, not the image)','Handle shape: random strings, trailing digits','Bio and display name present','Verified badge']],
+  ['Connection',['*In your contacts? If not, the message is held','*Mutual groups or contacts','*How they found you: search, group list, link','Earlier requests from this sender']],
+  ['Behaviour',['*Hour of day sent, compared with your local time','*Same person returning after a block','Burst rate and reply pressure','Typing cadence, if the SDK exposes it']],
+  ['Content',['*Intent: threat, sexual, fraud, location probing','*Links, shortened URLs, payment and OTP words','Language and script mix, such as Hinglish','Attachments with an on-device image check']],
+  ['Writing style',['*Average word length, capitals, shorthand like "u" and "ur"','*Punctuation habits such as ?? and !!','*Signature phrases and repeated wording','Emoji habits, spelling quirks']],
+  ['Your context',['*Local time of day','*Your protection profile and sensitivity','*Conversation history with this sender','Your past blocks and restores']]
+];
+const NEVER=['Your contact list','Device identifiers such as IMEI or advertising ID','Your location','Chats with people you know','Message text in reports, unless you consent'];
+function renderPtab(){
+  $$('#ptabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.ptab));
+  const el=$('#ptabBody');
+  if(S.ptab==='signals'){
+    el.innerHTML=`<p class="note" style="margin-bottom:12px"><span class="tag">demo</span>marks signals this walkthrough actually computes. The rest are what the same layer can add.</p><div class="sig-grid">${SIGNALS.map(([g,it])=>`<div class="sig"><h3>${g}</h3><ul>${it.map(x=>x[0]==='*'?`<li><span class="tag">demo</span>${esc(x.slice(1))}</li>`:`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}<div class="sig never"><h3>Never collected</h3><ul>${NEVER.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+  }else if(S.ptab==='db'){
+    const names=Object.keys(S.db);const rows=S.db[S.dbt];
+    const cols=rows.length?Object.keys(rows[0]):[];
+    const cell=v=>S.cipher?'0x'+blob(String(v),Math.min(14,Math.max(6,String(v).length))):esc(v);
+    el.innerHTML=`<div class="dbbar">${names.map(n=>`<button class="btn" data-act="dbt" data-v="${n}" aria-pressed="${n===S.dbt}">${n} (${S.db[n].length})</button>`).join('')}<label><input type="checkbox" id="cipher" ${S.cipher?'checked':''}> Show obfuscated sample values</label></div>
+    ${rows.length?`<div class="tblwrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${cell(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:`<div class="empty">No rows yet. Run a scenario and this table fills in.</div>`}
+    <p class="note" style="margin-top:10px">This is an in-memory browser simulation, not a persistent SQLite/SQLCipher database. Hardware-backed key storage and cloud-sync controls are not implemented.</p>`;
+  }else if(S.ptab==='outbox'){
+    el.innerHTML=S.reports.length?S.reports.slice().reverse().map(r=>`<div class="rep"><h3>${r.id} · illustrative packet preview · ${r.bytes} B</h3><pre class="code">${esc(JSON.stringify(r.body,null,2))}</pre></div>`).join(''):`<div class="empty">No report has been transmitted. This panel previews a fictional report packet generated by the browser simulation.</div>`;
+  }else{
+    el.innerHTML=`<div class="two">
+    <div class="sig"><h3>Built into the design</h3><ul class="plain">
+      <li><b>Proposed local-first direction.</b> On-device inference and local history are design goals, not implemented in this browser demo.</li>
+      <li><b>Data minimisation.</b> No contact upload, device IDs or location. Message text is shared only with consent.</li>
+      <li><b>Planned secure storage.</b> Encryption, hardware-backed key storage and retention controls are future implementation work; they are not present in this demo.</li>
+      <li><b>Visible decisions.</b> The walkthrough displays its simulated decision and reason in the interface.</li>
+      <li><b>Explainable.</b> Each decision shows labels, reason, score and threshold.</li>
+      <li><b>Future fail-safe requirement.</b> A production design should define safe behaviour when classification is unavailable; this demo does not test a live model failure.</li>
+      <li><b>User owns the controls.</b> Restore a message, delete a pattern, or forget everything.</li>
+      <li><b>Evaluation required.</b> This walkthrough has not been validated on representative language data or assessed for false-positive rates across groups.</li></ul></div>
+    <div class="sig"><h3>Choices we made on purpose</h3><table class="choice"><tbody>
+      <tr><th>Gender input</th><td>Replaced by an "Enhanced protection" profile the user chooses. The app never infers gender, and anyone facing harassment can opt in.</td></tr>
+      <tr><th>Time of day</th><td>Night raises sensitivity only for the enhanced profile, and the user can still move the slider.</td></tr>
+      <tr><th>Repeat-account blocking</th><td>Writing style alone can misfire. A block needs 75% similarity and two of three signals, and lands in the Safety Log, so a wrong match is reversible.</td></tr>
+      <tr><th>Reports to Google or Apple</th><td>The interface can preview a fictional packet. No report is sent to Google, Apple or an app support channel. A real integration would need explicit consent, data minimisation and platform review.</td></tr></tbody></table></div></div>`;
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,v=b.dataset.v;
+  if(a==='mode'){S.mode=v;syncControls()}
+  else if(a==='play'){S.play=v;syncControls();if(v==='auto'){$('#nextBtn').hidden=true;releaseGate()}}
+  else if(a==='next')releaseGate();
+  else if(a==='tab'){S.tab=v;S.open=null;renderPhone()}
+  else if(a==='open'){S.open=b.dataset.h;renderPhone()}
+  else if(a==='back'){S.open=null;renderPhone()}
+  else if(a==='block')blockSender(b.dataset.h);
+  else if(a==='reveal'){S.vault[+b.dataset.i].revealed=!S.vault[+b.dataset.i].revealed;renderPhone()}
+  else if(a==='restore'){
+    const i=+b.dataset.i,it=S.vault[i];
+    let th=S.inbox.find(x=>x.sender.handle===it.sender.handle);
+    if(!th){th={sender:it.sender,msgs:[],flagged:false,score:it.safe,labels:it.labels};S.inbox.push(th)}
+    it.text.split('  /  ').forEach(t=>th.msgs.push({text:t,t:it.t}));
+    S.vault.splice(i,1);S.tab='requests';renderPhone();
+  }
+  else if(a==='ptab'){S.ptab=v;renderPtab()}
+  else if(a==='dbt'){S.dbt=v;renderPtab()}
+  else if(a==='reset'){if(!S.busy)resetAll()}
+  else if(a==='scen'){const sc=SCEN.find(x=>x.id===v);if(sc){if(sc.hour!==undefined&&sc.id!=='evade'){S.hour=sc.hour;syncControls()}guarded(sc.run)}}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='cipher'){S.cipher=e.target.checked;renderPtab()}
+});
+$('#sens').addEventListener('input',e=>{S.sens=+e.target.value;syncControls()});
+$('#hour').addEventListener('input',e=>{S.hour=+e.target.value;syncControls()});
+$('#enh').addEventListener('change',e=>{S.enh=e.target.checked;syncControls()});
+$('#autoRep').addEventListener('change',e=>{S.autoRep=e.target.checked});
+$('#esc').addEventListener('change',e=>{S.esc=e.target.checked});
+$('#inclTxt').addEventListener('change',e=>{S.inclTxt=e.target.checked});
+$('#customForm').addEventListener('submit',e=>{
+  e.preventDefault();const t=$('#customText').value.trim();if(!t||S.busy)return;
+  $('#customText').value='';guarded(()=>runCustom(t));
+});
+
+/* ---------- init ---------- */
+$('#scenarios').innerHTML=SCEN.map(s=>`<button class="sc" data-act="scen" data-v="${s.id}"><b>${s.t}</b><span>${s.d}</span></button>`).join('');
+buildStages();renderAll();
+</script>
+
+</body></html>
